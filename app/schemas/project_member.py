@@ -19,8 +19,6 @@ class ProjectMemberResponse(BaseModel):
     role: MemberRole
 
     
-
-
 class ProjectMembersResponse(BaseModel):
     project_name: str
     members: list[ProjectMemberResponse]
