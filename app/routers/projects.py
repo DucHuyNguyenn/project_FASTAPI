@@ -6,7 +6,13 @@ from dependencies.authentication_dependence import get_current_user
 from schemas.project import ProjectResponse, ProjectCreate, ProjectUpdate
 from schemas.respone import Response
 from models.user import User
-from services.projects_service import create_project, get_list_project_you_own
+from services.projects_service import (
+    create_project,
+    delete_project,
+    get_list_project_you_own,
+    get_project_id,
+    update_project,
+)
 
 router = APIRouter(
     prefix="/projects",
@@ -38,4 +44,48 @@ def get_projects(
         "status_code": status.HTTP_200_OK,
         "message": "LẤY DANH SÁCH PROJECT THÀNH CÔNG",
         "data": projects,
+    }
+
+
+@router.get("/{project_id}", response_model=Response[ProjectResponse])
+def get_project(
+    project_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    project = get_project_id(db, project_id, current_user)
+    return {
+        "status_code": status.HTTP_200_OK,
+        "message": "LẤY PROJECT THÀNH CÔNG",
+        "data": project,
+    }
+
+
+@router.put("/{project_id}", response_model=Response[ProjectResponse])
+@router.patch("/{project_id}", response_model=Response[ProjectResponse])
+def edit_project(
+    project_id: str,
+    project_data: ProjectUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    project = update_project(project_id, project_data, current_user, db)
+    return {
+        "status_code": status.HTTP_200_OK,
+        "message": "CẬP NHẬT PROJECT THÀNH CÔNG",
+        "data": project,
+    }
+
+
+@router.delete("/{project_id}", response_model=Response[ProjectResponse])
+def remove_project(
+    project_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    project = delete_project(project_id, current_user, db)
+    return {
+        "status_code": status.HTTP_200_OK,
+        "message": "XÓA PROJECT THÀNH CÔNG",
+        "data": project,
     }
