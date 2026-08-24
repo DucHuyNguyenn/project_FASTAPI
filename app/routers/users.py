@@ -28,7 +28,7 @@ def list_users(
     search: str | None = Query(default=None),
     is_active: bool | None = Query(default=None),
     db: Session = Depends(get_db),
-    _: User = Depends(get_current_admin_user),
+    _: User = Depends(RoleChecker([UserRole.ADMIN])),
 ):
     users = get_users(db, search, is_active)
     return {
