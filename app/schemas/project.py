@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from .user import UserResponse
 
@@ -6,7 +6,6 @@ from .user import UserResponse
 class ProjectCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=255)
     description: str | None = Field(default=None)
-    owner_id: str = Field(..., min_length=1, max_length=36)
     is_deleted: bool = Field(default=False)
 
 
@@ -18,6 +17,8 @@ class ProjectUpdate(BaseModel):
 
 
 class ProjectResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     name: str
     description: str | None = None
     owner: UserResponse

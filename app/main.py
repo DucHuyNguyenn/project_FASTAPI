@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from routers import health, authentication, users
+from routers import health, authentication, users , projects
 from models.project import Project
 from models.project_member import ProjectMember
 from models.task import Task
@@ -27,6 +27,7 @@ app.add_exception_handler(RequestValidationError, validation_exception_handler)
 app.include_router(health.router)
 app.include_router(authentication.router)
 app.include_router(users.router)
+app.include_router(projects.router)
 
 from db.database import Base,engine
 
