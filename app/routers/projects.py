@@ -16,10 +16,18 @@ from services.projects_service import (
 
 router = APIRouter(
     prefix="/projects",
-    tags=["Projects"]
+    tags=["Projects"],
 )
 
-@router.post("/", status_code=status.HTTP_201_CREATED, response_model=Response[ProjectResponse])
+
+@router.post(
+    "/",
+    status_code=status.HTTP_201_CREATED,
+    response_model=Response[ProjectResponse],
+    summary="Tạo project",
+    description="Tạo project mới và đặt người dùng hiện tại làm OWNER.",
+    response_description="Project vừa tạo",
+)
 def create_new_project(
     project_data: ProjectCreate,
     db: Session = Depends(get_db),
@@ -33,7 +41,14 @@ def create_new_project(
     }
 
 
-@router.get("/", response_model=Response[list[ProjectResponse]])
+@router.get(
+    "/",
+    status_code=status.HTTP_200_OK,
+    response_model=Response[list[ProjectResponse]],
+    summary="Lấy danh sách project",
+    description="Lấy các project mà người dùng hiện tại sở hữu hoặc tham gia.",
+    response_description="Danh sách project",
+)
 def get_projects(
     search: str | None = Query(default=None),
     db: Session = Depends(get_db),
@@ -47,7 +62,14 @@ def get_projects(
     }
 
 
-@router.get("/{project_id}", response_model=Response[ProjectResponse])
+@router.get(
+    "/{project_id}",
+    status_code=status.HTTP_200_OK,
+    response_model=Response[ProjectResponse],
+    summary="Lấy chi tiết project",
+    description="Lấy thông tin một project mà người dùng hiện tại tham gia.",
+    response_description="Chi tiết project",
+)
 def get_project(
     project_id: str,
     db: Session = Depends(get_db),
@@ -61,8 +83,22 @@ def get_project(
     }
 
 
-@router.put("/{project_id}", response_model=Response[ProjectResponse])
-@router.patch("/{project_id}", response_model=Response[ProjectResponse])
+@router.put(
+    "/{project_id}",
+    status_code=status.HTTP_200_OK,
+    response_model=Response[ProjectResponse],
+    summary="Cập nhật project",
+    description="Cập nhật project. Chỉ OWNER được thực hiện.",
+    response_description="Project sau khi cập nhật",
+)
+@router.patch(
+    "/{project_id}",
+    status_code=status.HTTP_200_OK,
+    response_model=Response[ProjectResponse],
+    summary="Cập nhật một phần project",
+    description="Cập nhật một phần project. Field không gửi lên được giữ nguyên.",
+    response_description="Project sau khi cập nhật",
+)
 def edit_project(
     project_id: str,
     project_data: ProjectUpdate,
@@ -77,7 +113,14 @@ def edit_project(
     }
 
 
-@router.delete("/{project_id}", response_model=Response[ProjectResponse])
+@router.delete(
+    "/{project_id}",
+    status_code=status.HTTP_200_OK,
+    response_model=Response[ProjectResponse],
+    summary="Xóa project",
+    description="Xóa mềm project. Chỉ OWNER được thực hiện.",
+    response_description="Project vừa xóa",
+)
 def remove_project(
     project_id: str,
     db: Session = Depends(get_db),

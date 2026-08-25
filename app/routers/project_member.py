@@ -16,13 +16,16 @@ from services.project_members_service import (
 )
 
 
-router = APIRouter(prefix="/projects",tags=["Project Members"])
+router = APIRouter(prefix="/projects", tags=["Project Members"])
 
 
 @router.post(
     "/{id}/members",
     status_code=status.HTTP_201_CREATED,
     response_model=Response[ProjectMemberResponse],
+    summary="Thêm thành viên",
+    description="Chỉ OWNER được thêm thành viên vào project.",
+    response_description="Thành viên vừa thêm",
 )
 def add_new_teamate(
     id: str,
@@ -40,7 +43,11 @@ def add_new_teamate(
 
 @router.get(
     "/{id}/members",
+    status_code=status.HTTP_200_OK,
     response_model=Response[list[ProjectMemberResponse]],
+    summary="Lấy danh sách thành viên",
+    description="Lấy danh sách thành viên của project.",
+    response_description="Danh sách thành viên",
 )
 def list_project_members(
     id: str,
@@ -56,7 +63,11 @@ def list_project_members(
 
 @router.delete(
     "/{id}/members/{user_id}",
+    status_code=status.HTTP_200_OK,
     response_model=Response[ProjectMemberResponse],
+    summary="Xóa thành viên",
+    description="Chỉ OWNER được xóa thành viên khỏi project.",
+    response_description="Thành viên vừa xóa",
 )
 def remove_project_member(
     id: str,

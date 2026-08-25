@@ -26,6 +26,15 @@ $env:PYTHONPATH = "app"
 uvicorn app.main:app --reload
 ```
 
+Tạo dữ liệu mẫu để test/demo:
+
+```powershell
+$env:PYTHONPATH = "app"
+python app/seed.py
+```
+
+Tài khoản mẫu: `owner@example.com`, `member@example.com`, `outsider@example.com` đều dùng mật khẩu `password123`.
+
 API mặc định chạy tại `http://127.0.0.1:8000`.
 
 Tài liệu tương tác:
@@ -229,7 +238,63 @@ DELETE /projects/{project_id}/members/{user_id}
 Authorization: Bearer <token>
 ```
 
-## 8. Mã lỗi thường gặp
+## 8. Checklist integration test
+
+### Chuẩn bị
+
+- [ ] Chạy server và mở Swagger: `http://127.0.0.1:8000/docs`.
+- [ ] Đăng ký 2 user: `owner@example.com`, `member@example.com`.
+- [ ] Đăng nhập, lấy token rồi bấm **Authorize** trong Swagger hoặc dùng `Authorization: Bearer <token>` trong Postman.
+- [ ] OWNER tạo project, lưu `project_id`.
+- [ ] OWNER thêm `member_id` vào project, lưu `task_id` sau khi tạo task.
+
+### Health và authentication
+
+| Case | Cách test | Kết quả mong đợi |
+|---|---|---|
+| [ ] Health API | `GET /health/` | `200` |
+| [ ] Health DB | `GET /health/db` | `200` |
+| [ ] Đăng ký đúng | `POST /auth/register` body hợp lệ | `201` |
+| [ ] Email trùng | Đăng ký lại cùng email | `400` |
+| [ ] Đăng nhập đúng | `POST /auth/login` đúng email/password | `200`, có token |
+| [ ] Sai mật khẩu | Login sai password | `401` hoặc lỗi nghiệp vụ tương ứng |
+| [ ] Thiếu token | Gọi API cần đăng nhập không có header | `401` |
+
+### Project và member
+
+| Case | Cách test | Kết quả mong đợi |
+|---|---|---|
+| [ ] Tạo project | OWNER gọi `POST /projects/` | `201` |
+| [ ] Xem project | Member gọi `GET /projects/{project_id}` | `200` |
+| [ ] User ngoài project | User khác gọi endpoint project | `403` |
+| [ ] Sửa project | MEMBER gọi `PATCH /projects/{project_id}` | `403` |
+| [ ] Sửa project | OWNER gửi field hợp lệ | `200` |
+| [ ] Thêm member | OWNER gọi `POST /projects/{project_id}/members` | `201` |
+| [ ] Thêm member | MEMBER gọi endpoint trên | `403` |
+| [ ] Thêm trùng member | OWNER thêm lại cùng user | `400` |
+| [ ] Xóa member | MEMBER gọi `DELETE /projects/{project_id}/members/{user_id}` | `403` |
+
+### Task
+
+| Case | Cách test | Kết quả mong đợi |
+|---|---|---|
+| [ ] Tạo task đúng | `POST /projects/{project_id}/tasks` | `201` |
+| [ ] Status sai | Gửi `status: "BLOCKED"` | `400` |
+| [ ] Priority sai | Gửi `priority: "URGENT"` | `400` |
+| [ ] Assignee ngoài project | Gửi `assignee_id` không thuộc project | `403` |
+| [ ] Lấy chi tiết | `GET /tasks/{task_id}` bởi member | `200` |
+| [ ] User ngoài project | Gọi lấy chi tiết task | `403` |
+| [ ] Lọc và tìm kiếm | `GET /projects/{project_id}/tasks?status=DONE&priority=HIGH&search=login` | `200`, đúng kết quả |
+| [ ] Phân trang/sort | Thêm `limit=10&offset=0&sort_by=due_date&sort_order=asc` | `200` |
+| [ ] Filter sai | `status=BLOCKED` hoặc `sort_by=invalid` | `400` |
+| [ ] PATCH một phần | Chỉ gửi `{"status":"DONE"}` | `200`, field khác giữ nguyên |
+| [ ] Assignee cập nhật | Assignee cập nhật `status` task được giao | `200` |
+| [ ] Assignee trái quyền | Assignee sửa `title` hoặc `priority` | `403` |
+| [ ] Xóa task | OWNER gọi `DELETE /tasks/{task_id}` | `200` |
+| [ ] Xóa task trái quyền | MEMBER/ASSIGNEE gọi DELETE | `403` |
+| [ ] Task không tồn tại | Dùng `task_id` không có trong DB | `404` |
+
+## 9. Mã lỗi thường gặp
 
 | HTTP | Ý nghĩa |
 |---|---|

@@ -6,6 +6,7 @@ from models.project import Project
 from models.project_member import MemberRole, ProjectMember
 from models.user import User
 from schemas.project_member import ProjectMemberCreate
+from utils.audit import add_audit_log
 from utils.exceptions import BadRequestException, ForbiddenException, NotFoundException
 
 
@@ -55,6 +56,16 @@ def post_project_member(
         role=MemberRole.MEMBER,
     )
     db.add(new_projectmem)
+	# Log được thêm trước commit để không có log nếu thêm member thất bại.
+    add_audit_log(
+        db,
+        actor_user_id=current_user.id,
+        action="ADD_MEMBER",
+        entity_type="PROJECT_MEMBER",
+        entity_id=member_data.user_id,
+        project_id=project_id,
+        details={"role": MemberRole.MEMBER.value},
+    )
     try:
         db.commit()
     except IntegrityError:
@@ -121,6 +132,16 @@ def delete_project_member(
         if owner_count <= 1:
             raise BadRequestException("Không thể xóa OWNER cuối cùng của project")
 
+    # Lưu role cũ trước khi xóa membership.
+    add_audit_log(
+        db,
+        actor_user_id=current_user.id,
+        action="REMOVE_MEMBER",
+        entity_type="PROJECT_MEMBER",
+        entity_id=member.user_id,
+        project_id=project_id,
+        details={"role": member.role.value},
+    )
     db.delete(member)
     db.commit()
     return member

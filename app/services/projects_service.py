@@ -7,6 +7,7 @@ from models.project import Project
 from models.project_member import MemberRole, ProjectMember
 from models.user import User
 from schemas.project import ProjectCreate, ProjectResponse, ProjectUpdate
+from utils.audit import add_audit_log
 from utils.exceptions import BadRequestException,ForbiddenException,NotFoundException,AppException
 
 
@@ -30,6 +31,16 @@ def create_project(
 			user_id=current_user.id,
 			role=MemberRole.OWNER,
 		)
+	)
+	# Ghi lịch sử trước commit để project, owner membership và audit cùng transaction.
+	add_audit_log(
+		db,
+		actor_user_id=current_user.id,
+		action="CREATE",
+		entity_type="PROJECT",
+		entity_id=project.id,
+		project_id=project.id,
+		details={"name": project.name},
 	)
 	db.commit()
 	db.refresh(project)
@@ -97,6 +108,17 @@ def update_project(
 	for field, value in update_data.items():
 		setattr(project, field, value)
 
+	# Lưu các field đã thay đổi, không lưu dữ liệu nhạy cảm.
+	add_audit_log(
+		db,
+		actor_user_id=current_user.id,
+		action="UPDATE",
+		entity_type="PROJECT",
+		entity_id=project.id,
+		project_id=project.id,
+		details={"fields": list(update_data)},
+	)
+
 	db.commit()
 	db.refresh(project)
 	return project
@@ -110,6 +132,15 @@ def delete_project(
 	project = _get_project_owned_by_user(db, project_id, current_user)
 	project.is_deleted = True
 	project.deleted_at = datetime.now()
+	# Đây là xóa mềm nên vẫn lưu lại thời điểm và người thực hiện.
+	add_audit_log(
+		db,
+		actor_user_id=current_user.id,
+		action="DELETE",
+		entity_type="PROJECT",
+		entity_id=project.id,
+		project_id=project.id,
+	)
 
 	db.commit()
 	db.refresh(project)

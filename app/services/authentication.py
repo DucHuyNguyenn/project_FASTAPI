@@ -49,7 +49,7 @@ def log_user(form:LoginForm,db:Session = Depends(get_db)):
         mail_check.password_hash.encode("utf-8"),
     )
     if not password_matches:
-        raise BadRequestException("Mật khẩu không đúng")
+        raise BadRequestException("Tài khoản hoặc mật khẩu không chính xác")
 
     now = datetime.now(timezone.utc)
     data = {

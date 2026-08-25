@@ -15,7 +15,14 @@ router = APIRouter(
     tags=["Users"],
 )
 
-@router.get("/me",response_model=Response[UserResponse])
+@router.get(
+    "/me",
+    status_code=200,
+    response_model=Response[UserResponse],
+    summary="Lấy thông tin người dùng hiện tại",
+    description="Lấy thông tin tài khoản đang đăng nhập.",
+    response_description="Thông tin người dùng",
+)
 def get_user(db:Session = Depends(get_db),user:User = Depends(RoleChecker([UserRole.ADMIN,UserRole.USER]))):
     return{
         "status_code":200,
@@ -23,7 +30,14 @@ def get_user(db:Session = Depends(get_db),user:User = Depends(RoleChecker([UserR
         "data":user
     }
 
-@router.get("/", response_model=Response[list[UserResponse]])
+@router.get(
+    "/",
+    status_code=200,
+    response_model=Response[list[UserResponse]],
+    summary="Lấy danh sách người dùng",
+    description="Lọc danh sách người dùng theo tên, email hoặc trạng thái hoạt động. Chỉ ADMIN được truy cập.",
+    response_description="Danh sách người dùng",
+)
 def list_users(
     search: str | None = Query(default=None),
     is_active: bool | None = Query(default=None),
