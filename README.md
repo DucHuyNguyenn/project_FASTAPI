@@ -238,61 +238,92 @@ DELETE /projects/{project_id}/members/{user_id}
 Authorization: Bearer <token>
 ```
 
-## 8. Checklist integration test
+## 8. Checklist Integration Test
+
+**Base URL:** `http://127.0.0.1:8000`
+
+**Chú thích loại case:** 🟢 Đúng (luồng chính) · 🟡 Sai (sai quyền / sai nghiệp vụ) · 🟠 Exception (lỗi validate, not found, token hỏng...) · ⚪ Setup (chuẩn bị dữ liệu)
 
 ### Chuẩn bị
 
-- [ ] Chạy server và mở Swagger: `http://127.0.0.1:8000/docs`.
-- [ ] Đăng ký 2 user: `owner@example.com`, `member@example.com`.
-- [ ] Đăng nhập, lấy token rồi bấm **Authorize** trong Swagger hoặc dùng `Authorization: Bearer <token>` trong Postman.
-- [ ] OWNER tạo project, lưu `project_id`.
-- [ ] OWNER thêm `member_id` vào project, lưu `task_id` sau khi tạo task.
+- [ ] `GET http://127.0.0.1:8000/docs` — Chạy server và mở Swagger UI.
+- [ ] `POST /auth/register` — Đăng ký user `owner@example.com`.
+- [ ] `POST /auth/register` — Đăng ký user `member@example.com`.
+- [ ] `POST /auth/login` — Đăng nhập từng user, lấy `access_token`.
+- [ ] Bấm **Authorize** trong Swagger hoặc set header `Authorization: Bearer <token>` trong Postman.
+- [ ] `POST /projects/` — OWNER tạo project, lưu lại `project_id`.
+- [ ] `POST /projects/{project_id}/members` — OWNER thêm MEMBER vào project.
+- [ ] `POST /projects/{project_id}/tasks` — OWNER tạo task mẫu, lưu lại `task_id`.
 
-### Health và authentication
+### Health và Authentication
 
-| Case | Cách test | Kết quả mong đợi |
-|---|---|---|
-| [ ] Health API | `GET /health/` | `200` |
-| [ ] Health DB | `GET /health/db` | `200` |
-| [ ] Đăng ký đúng | `POST /auth/register` body hợp lệ | `201` |
-| [ ] Email trùng | Đăng ký lại cùng email | `400` |
-| [ ] Đăng nhập đúng | `POST /auth/login` đúng email/password | `200`, có token |
-| [ ] Sai mật khẩu | Login sai password | `401` hoặc lỗi nghiệp vụ tương ứng |
-| [ ] Thiếu token | Gọi API cần đăng nhập không có header | `401` |
+| Case | Endpoint | Method | Loại case | Input / Cách test | Kết quả mong đợi |
+|---|---|---|---|---|---|
+| [ ] Health API | `/health/` | GET | 🟢 Đúng | Gọi trực tiếp, không cần token | `200` |
+| [ ] Health DB | `/health/db` | GET | 🟢 Đúng | Gọi trực tiếp, không cần token | `200` |
+| [ ] Đăng ký đúng | `/auth/register` | POST | 🟢 Đúng | Email mới + password đúng rule | `201`, trả thông tin user (không có password) |
+| [ ] Email trùng | `/auth/register` | POST | 🟡 Sai | Đăng ký lại cùng email đã tồn tại | `400`, message "Email đã tồn tại" |
+| [ ] Thiếu field bắt buộc | `/auth/register` | POST | 🟠 Exception | Body thiếu `password` | `422`, chi tiết field lỗi |
+| [ ] Email sai định dạng | `/auth/register` | POST | 🟠 Exception | `email: "abc123"` (không có @) | `422`, lỗi validate email |
+| [ ] Password quá ngắn | `/auth/register` | POST | 🟠 Exception | `password: "123"` | `422`, lỗi validate password |
+| [ ] Đăng nhập đúng | `/auth/login` | POST | 🟢 Đúng | Đúng email/password | `200`, trả `access_token` |
+| [ ] Sai mật khẩu | `/auth/login` | POST | 🟡 Sai | Email đúng, password sai | `401`, message "Sai email hoặc mật khẩu" |
+| [ ] Email không tồn tại | `/auth/login` | POST | 🟡 Sai | Email chưa từng đăng ký | `401` hoặc `404` tuỳ thiết kế |
+| [ ] Body rỗng | `/auth/login` | POST | 🟠 Exception | Gửi `{}` rỗng | `422` |
+| [ ] Thiếu token | `/users/me` | GET | 🟡 Sai | Không gửi header `Authorization` | `401` |
+| [ ] Token sai định dạng | `/users/me` | GET | 🟠 Exception | `Authorization: Bearer abc.def.ghi` (token giả) | `401`, message token invalid |
+| [ ] Token hết hạn | `/users/me` | GET | 🟠 Exception | Dùng token đã hết hạn | `401`, message token expired |
 
-### Project và member
+### Project và Member
 
-| Case | Cách test | Kết quả mong đợi |
-|---|---|---|
-| [ ] Tạo project | OWNER gọi `POST /projects/` | `201` |
-| [ ] Xem project | Member gọi `GET /projects/{project_id}` | `200` |
-| [ ] User ngoài project | User khác gọi endpoint project | `403` |
-| [ ] Sửa project | MEMBER gọi `PATCH /projects/{project_id}` | `403` |
-| [ ] Sửa project | OWNER gửi field hợp lệ | `200` |
-| [ ] Thêm member | OWNER gọi `POST /projects/{project_id}/members` | `201` |
-| [ ] Thêm member | MEMBER gọi endpoint trên | `403` |
-| [ ] Thêm trùng member | OWNER thêm lại cùng user | `400` |
-| [ ] Xóa member | MEMBER gọi `DELETE /projects/{project_id}/members/{user_id}` | `403` |
+| Case | Endpoint | Method | Loại case | Input / Cách test | Kết quả mong đợi |
+|---|---|---|---|---|---|
+| [ ] Tạo project | `/projects/` | POST | 🟢 Đúng | `{"name":"Project A","description":"..."}` | `201`, người tạo tự thành OWNER |
+| [ ] Thiếu tên project | `/projects/` | POST | 🟠 Exception | Body thiếu `name` | `422` |
+| [ ] Tên rỗng/quá dài | `/projects/` | POST | 🟠 Exception | `name: ""` hoặc chuỗi quá dài | `422`/`400` |
+| [ ] Xem project | `/projects/{project_id}` | GET | 🟢 Đúng | Member thuộc project gọi API | `200`, đúng thông tin project |
+| [ ] User ngoài project | `/projects/{project_id}` | GET | 🟡 Sai | User chưa thuộc project gọi endpoint | `403` |
+| [ ] Project không tồn tại | `/projects/{project_id}` | GET | 🟠 Exception | Dùng `project_id` không có trong DB | `404` |
+| [ ] Sửa project (member) | `/projects/{project_id}` | PATCH | 🟡 Sai | MEMBER gọi PATCH đổi tên project | `403` |
+| [ ] Sửa project (owner) | `/projects/{project_id}` | PATCH | 🟢 Đúng | OWNER gửi field hợp lệ | `200`, dữ liệu được cập nhật |
+| [ ] Sửa field không hợp lệ | `/projects/{project_id}` | PATCH | 🟠 Exception | `name` rỗng hoặc sai kiểu dữ liệu | `422` |
+| [ ] Xoá project (owner) | `/projects/{project_id}` | DELETE | 🟢 Đúng | OWNER gọi DELETE | `200`/`204` |
+| [ ] Xoá project (member) | `/projects/{project_id}` | DELETE | 🟡 Sai | MEMBER gọi DELETE | `403` |
+| [ ] Thêm member | `/projects/{project_id}/members` | POST | 🟢 Đúng | OWNER thêm `user_id` hợp lệ | `201` |
+| [ ] Thêm member (member gọi) | `/projects/{project_id}/members` | POST | 🟡 Sai | MEMBER (không phải owner) gọi API | `403` |
+| [ ] Thêm trùng member | `/projects/{project_id}/members` | POST | 🟠 Exception | Gửi lại `user_id` đã là member | `400`, "User đã là thành viên" |
+| [ ] Thêm user không tồn tại | `/projects/{project_id}/members` | POST | 🟠 Exception | `user_id` ngẫu nhiên không có trong DB | `404` |
+| [ ] Danh sách member | `/projects/{project_id}/members` | GET | 🟢 Đúng | Member/Owner gọi API | `200`, kèm role từng người |
+| [ ] Xoá member (owner) | `/projects/{project_id}/members/{user_id}` | DELETE | 🟢 Đúng | OWNER xoá 1 member không phải chính mình | `200` |
+| [ ] Xoá member (member gọi) | `/projects/{project_id}/members/{user_id}` | DELETE | 🟡 Sai | MEMBER gọi DELETE thành viên khác | `403` |
+| [ ] Xoá owner cuối cùng | `/projects/{project_id}/members/{user_id}` | DELETE | 🟠 Exception | OWNER tự xoá chính mình khi là owner duy nhất | `400`, không cho phép xoá owner cuối |
 
 ### Task
 
-| Case | Cách test | Kết quả mong đợi |
-|---|---|---|
-| [ ] Tạo task đúng | `POST /projects/{project_id}/tasks` | `201` |
-| [ ] Status sai | Gửi `status: "BLOCKED"` | `400` |
-| [ ] Priority sai | Gửi `priority: "URGENT"` | `400` |
-| [ ] Assignee ngoài project | Gửi `assignee_id` không thuộc project | `403` |
-| [ ] Lấy chi tiết | `GET /tasks/{task_id}` bởi member | `200` |
-| [ ] User ngoài project | Gọi lấy chi tiết task | `403` |
-| [ ] Lọc và tìm kiếm | `GET /projects/{project_id}/tasks?status=DONE&priority=HIGH&search=login` | `200`, đúng kết quả |
-| [ ] Phân trang/sort | Thêm `limit=10&offset=0&sort_by=due_date&sort_order=asc` | `200` |
-| [ ] Filter sai | `status=BLOCKED` hoặc `sort_by=invalid` | `400` |
-| [ ] PATCH một phần | Chỉ gửi `{"status":"DONE"}` | `200`, field khác giữ nguyên |
-| [ ] Assignee cập nhật | Assignee cập nhật `status` task được giao | `200` |
-| [ ] Assignee trái quyền | Assignee sửa `title` hoặc `priority` | `403` |
-| [ ] Xóa task | OWNER gọi `DELETE /tasks/{task_id}` | `200` |
-| [ ] Xóa task trái quyền | MEMBER/ASSIGNEE gọi DELETE | `403` |
-| [ ] Task không tồn tại | Dùng `task_id` không có trong DB | `404` |
+| Case | Endpoint | Method | Loại case | Input / Cách test | Kết quả mong đợi |
+|---|---|---|---|---|---|
+| [ ] Tạo task đúng | `/projects/{project_id}/tasks` | POST | 🟢 Đúng | `{"title":"...","due_date":"2026-09-01","priority":"HIGH"}` | `201`, status mặc định (VD `TODO`) |
+| [ ] Status sai | `/projects/{project_id}/tasks` | POST | 🟡 Sai | `status: "BLOCKED"` (không thuộc enum) | `400`/`422` |
+| [ ] Priority sai | `/projects/{project_id}/tasks` | POST | 🟡 Sai | `priority: "URGENT"` (không thuộc enum) | `400`/`422` |
+| [ ] Assignee ngoài project | `/projects/{project_id}/tasks` | POST | 🟡 Sai | `assignee_id` chưa thuộc project | `403` |
+| [ ] Thiếu title | `/projects/{project_id}/tasks` | POST | 🟠 Exception | Body không có `title` | `422` |
+| [ ] due_date sai format | `/projects/{project_id}/tasks` | POST | 🟠 Exception | `due_date: "01-09-2026"` (sai ISO) | `422` |
+| [ ] Project không tồn tại | `/projects/{project_id}/tasks` | POST | 🟠 Exception | `project_id` không có trong DB | `404` |
+| [ ] Lấy chi tiết | `/tasks/{task_id}` | GET | 🟢 Đúng | Member thuộc project gọi GET | `200`, đầy đủ thông tin task |
+| [ ] User ngoài project | `/tasks/{task_id}` | GET | 🟡 Sai | User chưa thuộc project gọi GET | `403` |
+| [ ] Task không tồn tại | `/tasks/{task_id}` | GET | 🟠 Exception | `task_id` không có trong DB | `404` |
+| [ ] Lọc và tìm kiếm | `/projects/{project_id}/tasks?status=DONE&priority=HIGH&search=login` | GET | 🟢 Đúng | Nhiều filter kết hợp | `200`, đúng kết quả lọc |
+| [ ] Phân trang/sort | `/projects/{project_id}/tasks?limit=10&offset=0&sort_by=due_date&sort_order=asc` | GET | 🟢 Đúng | Query limit/offset + sort | `200`, đúng thứ tự & số lượng |
+| [ ] Filter sai enum | `/projects/{project_id}/tasks?status=BLOCKED` | GET | 🟡 Sai | `status` không thuộc enum | `400`/`422` |
+| [ ] Sort field không hợp lệ | `/projects/{project_id}/tasks?sort_by=invalid_field` | GET | 🟡 Sai | `sort_by` không nằm trong danh sách cho phép | `400`/`422` |
+| [ ] Limit âm/0 | `/projects/{project_id}/tasks?limit=-1` | GET | 🟠 Exception | `limit=-1` hoặc `limit=0` | `422` |
+| [ ] PATCH một phần | `/tasks/{task_id}` | PATCH | 🟢 Đúng | `{"status":"DONE"}` | `200`, field khác giữ nguyên |
+| [ ] Assignee cập nhật status | `/tasks/{task_id}` | PATCH | 🟢 Đúng | Assignee đổi status task được giao | `200` |
+| [ ] Assignee trái quyền | `/tasks/{task_id}` | PATCH | 🟡 Sai | Assignee sửa `title`/`priority` | `403` |
+| [ ] PATCH enum sai | `/tasks/{task_id}` | PATCH | 🟠 Exception | `{"status":"CANCELLED"}` không thuộc enum | `422` |
+| [ ] Xoá task (owner) | `/tasks/{task_id}` | DELETE | 🟢 Đúng | OWNER gọi DELETE | `200`/`204` |
+| [ ] Xoá task trái quyền | `/tasks/{task_id}` | DELETE | 🟡 Sai | MEMBER/ASSIGNEE gọi DELETE | `403` |
+| [ ] Task không tồn tại | `/tasks/{task_id}` | DELETE | 🟠 Exception | `task_id` không có trong DB | `404` |
 
 ## 9. Mã lỗi thường gặp
 

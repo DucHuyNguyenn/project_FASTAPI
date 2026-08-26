@@ -68,34 +68,10 @@ def update_task(
         if task.assignee_id == current_user.id:
             if set(update_data) - {"status"}:
                 raise ForbiddenException("Assignee chỉ được cập nhật status của task")
-        # Chỉ OWNER mới có quyền chuyển task sang project khác.
-        elif "project_id" in update_data:
-            raise ForbiddenException("Chỉ OWNER mới được chuyển task sang project khác")
 
-    target_project_id = update_data.get("project_id")
-    effective_project_id = target_project_id or task.project_id
-    if target_project_id is not None and target_project_id != task.project_id:
-        # Khi chuyển project, project đích phải tồn tại và người cập nhật phải thuộc project đó.
-        target_project = (
-            db.query(Project).filter(Project.id == target_project_id).first()
-        )
-        if target_project is None:
-            raise NotFoundException("Project đích không tồn tại")
-
-        target_membership = (
-            db.query(ProjectMember)
-            .filter(
-                ProjectMember.project_id == target_project_id,
-                ProjectMember.user_id == current_user.id,
-            )
-            .first()
-        )
-        if target_membership is None:
-            raise ForbiddenException("Bạn không phải thành viên của project đó")
-
-    # Assignee mới phải là thành viên của project sau khi cập nhật.
+    # Assignee phải là thành viên của project chứa task.
     if "assignee_id" in update_data and update_data["assignee_id"] is not None:
-        _ensure_assignee_is_member(db, effective_project_id, update_data["assignee_id"])
+        _ensure_assignee_is_member(db, task.project_id, update_data["assignee_id"])
 
     # Áp dụng các trường được gửi lên, sau đó lưu và nạp lại task từ database.
     for field, value in update_data.items():
@@ -181,11 +157,11 @@ def get_task_list(
 
     query = db.query(Task).filter(Task.project_id == project_id)
 
-    if status is not None:
+    if status :
         query = query.filter(Task.status == status)
-    if priority is not None:
+    if priority :
         query = query.filter(Task.priority == priority)
-    if assignee_id is not None:
+    if assignee_id:
         query = query.filter(Task.assignee_id == assignee_id)
     if search:
         query = query.filter(Task.title.ilike(f"%{search}%"))
