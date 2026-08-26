@@ -57,21 +57,25 @@ def update_task(
     if task is None:
         raise NotFoundException("Task không tồn tại")
 
+    # Người dùng phải là thành viên của project hiện tại mới được cập nhật task.
     membership = _get_membership(db, task.project_id, current_user.id)
     if membership is None:
         raise ForbiddenException("Bạn không phải thành viên của project này")
 
     update_data = task_data.model_dump(exclude_unset=True)
     if membership.role != MemberRole.OWNER:
+        # Assignee thông thường chỉ được thay đổi trạng thái của task được giao.
         if task.assignee_id == current_user.id:
             if set(update_data) - {"status"}:
                 raise ForbiddenException("Assignee chỉ được cập nhật status của task")
+        # Chỉ OWNER mới có quyền chuyển task sang project khác.
         elif "project_id" in update_data:
             raise ForbiddenException("Chỉ OWNER mới được chuyển task sang project khác")
 
     target_project_id = update_data.get("project_id")
     effective_project_id = target_project_id or task.project_id
     if target_project_id is not None and target_project_id != task.project_id:
+        # Khi chuyển project, project đích phải tồn tại và người cập nhật phải thuộc project đó.
         target_project = (
             db.query(Project).filter(Project.id == target_project_id).first()
         )
@@ -89,9 +93,11 @@ def update_task(
         if target_membership is None:
             raise ForbiddenException("Bạn không phải thành viên của project đó")
 
+    # Assignee mới phải là thành viên của project sau khi cập nhật.
     if "assignee_id" in update_data and update_data["assignee_id"] is not None:
         _ensure_assignee_is_member(db, effective_project_id, update_data["assignee_id"])
 
+    # Áp dụng các trường được gửi lên, sau đó lưu và nạp lại task từ database.
     for field, value in update_data.items():
         setattr(task, field, value)
 
@@ -105,6 +111,7 @@ def _ensure_assignee_is_member(
     project_id: str,
     assignee_id: str,
 ) -> None:
+    # Không cho phép giao task cho người không thuộc project.
     membership = (
         db.query(ProjectMember)
         .filter(
